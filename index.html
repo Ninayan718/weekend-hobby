@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>周末小尝试 · 爱好抽签器</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="周末小尝试">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.png">
+<meta name="theme-color" content="#faf7f2">
+<style>
+  :root{
+    --bg:#faf7f2; --paper:#fffdf9; --ink:#2f2a25; --muted:#8a8077;
+    --line:#e9e1d6; --accent:#d97757; --accent-soft:#fdf0e9;
+    --green:#5c8a6b; --shadow:0 8px 28px rgba(80,60,40,.08);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    padding:22px 16px 60px;max-width:680px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:.5px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;margin-bottom:4px;
+    scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border:1px solid var(--line);background:var(--paper);
+    color:var(--muted);border-radius:999px;padding:7px 13px;font-size:13px;
+    cursor:pointer;transition:.15s}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;
+    box-shadow:var(--shadow);padding:22px 20px;margin-top:10px}
+  .cat{font-size:12px;color:var(--accent);letter-spacing:1px;font-weight:600}
+  .name{font-size:27px;font-weight:700;margin:6px 0 2px;line-height:1.3}
+  .meta{font-size:12px;color:var(--muted);margin-bottom:18px}
+  h3{font-size:13px;color:var(--muted);letter-spacing:1px;margin:18px 0 8px;font-weight:600}
+  ol{margin:0;padding-left:20px}
+  li{margin:5px 0}
+  .tools{display:flex;gap:6px;flex-wrap:wrap}
+  .tool{background:var(--accent-soft);color:#a15438;border-radius:8px;
+    padding:4px 10px;font-size:13px}
+  .cost{font-size:13px;color:var(--green);margin-top:9px}
+  .links{display:flex;gap:8px;flex-wrap:wrap}
+  a.lnk{display:inline-block;text-decoration:none;font-size:13px;
+    padding:8px 12px;border:1px solid var(--line);border-radius:9px;
+    color:var(--ink);background:#fff}
+  a.lnk.verified{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .tip{font-size:12px;color:var(--muted);background:#f6f2ec;
+    border-radius:9px;padding:9px 11px;margin-top:12px}
+  .btns{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:20px}
+  button{border:1px solid var(--line);background:var(--paper);color:var(--ink);
+    border-radius:11px;padding:11px 16px;font-size:14px;cursor:pointer;transition:.15s}
+  button:active{transform:scale(.97)}
+  button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button.acc{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .picker{display:none;margin-top:14px;border-top:1px dashed var(--line);padding-top:14px}
+  .picker.show{display:block}
+  .search{width:100%;border:1px solid var(--line);border-radius:10px;
+    padding:10px 12px;font-size:14px;background:#fff;color:var(--ink);margin-bottom:9px}
+  .items{display:flex;gap:6px;flex-wrap:wrap;max-height:210px;overflow:auto}
+  .items button{padding:6px 10px;font-size:12px;border-radius:8px}
+  .items button.picked{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  .foot{font-size:11px;color:var(--muted);line-height:1.7;margin-top:22px;
+    border-top:1px solid var(--line);padding-top:14px}
+  .stat{font-size:12px;color:var(--muted);margin-top:12px}
+  .triedbox{margin-top:16px;border-top:1px dashed var(--line);padding-top:13px}
+  .triedbox h4{font-size:12px;color:var(--muted);letter-spacing:1px;margin:0 0 9px}
+  .triedlist{display:flex;gap:6px;flex-wrap:wrap}
+  .triedlist button{padding:5px 10px;font-size:12px;border-radius:8px;
+    background:#f6f2ec;border-color:#e6ddd1}
+  .empty{font-size:12px;color:var(--muted)}
+  .clear{font-size:12px;color:var(--muted);border:none;background:none;
+    padding:4px 0;text-decoration:underline;cursor:pointer}
+</style>
+</head>
+<body>
+
+<h1>周末小尝试</h1>
+<p class="sub">670 种爱好里抽一个 · 只做最小的一步 · 随时换 —— 数据存在本机，不联网也能用</p>
+
+<div class="chips" id="chips"></div>
+<div class="row">
+  <input class="search" id="q" placeholder="搜爱好名，比如：压花 / 冥想 / 尤克里里" style="flex:1;min-width:180px">
+</div>
+
+<div class="card" id="card"></div>
+
+<div class="btns">
+  <button class="acc" id="shuffle">换一个</button>
+  <button id="togglePick">我选一个</button>
+  <button class="primary" id="save">定为本周</button>
+  <button id="tried">标记已试过</button>
+</div>
+
+<div class="picker" id="picker">
+  <input class="search" id="pq" placeholder="在清单里找…">
+  <div class="items" id="items"></div>
+</div>
+
+<div class="triedbox" id="triedbox"></div>
+<div class="stat" id="stat"></div>
+<div class="foot" id="foot"></div>
+
+<script>
+/* ---------- 数据：7 大类 / 40 子类 / 约 670 项 ---------- */
+const RAW = `
+艺术与手工|绘画书法类|油画,水彩画,速写,丙烯画,水墨画,素描,粉彩画,壁画,数字绘画,板绘,涂鸦,漫画,插画,工笔画,浮世绘,漆画,沙画,玻璃画,手指画,岩彩画,风景画,肖像画,静物画,平板绘画,概念艺术,坦培拉绘画,毛笔书法,硬笔书法,钢笔书法,篆书,隶书,楷书,行书,草书,小楷,魏碑,刻字,篆刻,印章雕刻
+艺术与手工|纤维编织类|苏绣,湘绣,粤绣,蜀绣,京绣,汴绣,杭绣,汉绣,顾绣,苗绣,侗绣,戳戳绣,绒绣,发绣,戳纱绣,纳纱绣,钩针编织,中国结,盘扣,梭编,绳艺,竹编,藤编,草编,棕编,布艺贴画,毛线编织,布艺拼贴
+艺术与手工|纸艺印刷类|剪纸,刻纸,折纸,纸雕,衍纸,纸浆画,纸艺花,纸模,纸扇制作,纸伞制作,风筝扎制,灯笼制作,贺卡手工,纸偶制作,纸编,纸浮雕,皮影制作,纸艺装饰画,活字印刷,拱花印刷,书籍修复,古籍修复,笺纸刷印,拓印,木板水印,油印,丝网印刷,凸版印刷,凹版印刷,烫金工艺
+艺术与手工|金属珠宝类|金属锻造,金属錾刻,金属蚀刻,金属焊接,金属抛光,银器制作,金工,铜器制作,铁艺,铝艺,珠宝设计,珠宝镶嵌,宝石切割,珠宝鉴定,银饰制作,金饰制作,玉器雕刻,珍珠饰品,珐琅首饰,树脂首饰
+艺术与手工|模型微缩类|建筑模型,场景模型,军事模型,舰船模型,飞机模型,汽车模型,火车模型,科幻模型,微缩景观,袖珍屋,娃娃屋,微缩家具,微缩食物,微缩花园,微缩城市
+艺术与手工|陶瓷陶艺类|陶艺,手捏陶,拉坯,陶瓷彩绘,釉上彩,釉下彩,青花,粉彩,陶刻,陶塑,花器制作,茶具制作,餐具制作,文房器制作,摆件捏制,香器制作,传统瓷塑,陶瓷印章雕刻,陶瓷修补
+艺术与手工|雕塑雕刻类|石雕,木雕,玉雕,竹雕,核雕,榄雕,泥塑,陶塑,瓷雕,砖雕,印章雕刻,篆刻,刻字,砚雕,浮雕,透雕,圆雕,薄意雕刻,微型雕刻,文玩雕刻,茶宠雕刻
+艺术与手工|自然园艺类|花艺,插花,干花制作,植物压花,多肉养殖,苔玉,盆栽,盆景,石艺,庭院设计,水景设计,园艺,景观设计
+户外与运动|户外陆地运动|骑行,跑步,徒步,登山,抱石,观星,钓鱼,打猎,野营,轮滑,滑板,长板,马拉松,攀岩,山地车,高空走钢丝,定向越野,平衡车,跑酷,荒野求生,雨林穿越,沙漠越野
+户外与运动|水上运动类|游泳,潜水,浮潜,冲浪,帆板,滑水,皮划艇,独木舟,桨板,龙舟,漂流,溯溪,水下摄影探险,帆船航行,摩托艇,水上飞板
+户外与运动|空中运动类|滑翔伞,动力伞,蹦极,翼装飞行,热气球飞行,跳伞,风筝冲浪,三角翼
+户外与运动|冰雪运动类|滑雪,滑冰,雪杖徒步,攀冰,雪坡速降,冰川徒步,冰上速滑,雪地摩托,跳台滑雪
+户外与运动|球类运动类|台球,保龄球,飞镖,高尔夫,网球,羽毛球,乒乓球,篮球,足球,排球,沙滩排球,橄榄球,棒球,垒球,板球,壁球,毽球,门球,冰球
+户外与运动|竞技力量类|武术器械,拳法,击剑,射箭,射击,拳击,跆拳道,柔道,合气道,巴西柔术,综合格斗,摔跤,举重,健身房训练,街头健身
+户外与运动|旅行探索类|花卉观赏,鸟类观察,昆虫观察,天文气象观测,地质观察,生态环境观察
+户外与运动|自然观察类|城市漫步,探店,打卡地标,民宿体验,酒店测评,房车旅行,自驾游,摩旅
+文化与学习|文字创作类|诗词创作,散文写作,小说创作,杂文撰写,剧本创作,故事新编,灯谜制作,舞台剧本,广播剧本,日记撰写,书信写作,传记写作,网络文学创作,文案写作,歌词创作,童谣创作
+文化与学习|文玩收藏类|核桃盘玩,手串盘养,邮票收藏,钱币收藏,瓷器收藏,玉器鉴赏,古董收藏,书画收藏,古籍收藏,印章收藏,奇石收藏,紫砂壶收藏,文房四宝收藏,老物件收藏,徽章收藏,潮玩收藏
+文化与学习|语言翻译类|现代语言学,古代语言研究,方言调查,音韵学,训诂学,文字学,比较语言学,口译,笔译,文学翻译,科技翻译,同声传译,字幕翻译,手语翻译,盲文研究
+文化与学习|茶道香道类|茶艺表演,茶道,茶叶品鉴,茶具收藏,茶文化研究,香道品鉴,香品制作,香炉收藏,香文化研究,中式插花,花道,斗茶活动
+文化与学习|民俗运动类|舞狮,扭秧歌,踩高跷,赛龙舟,放风筝,跳绳,踢毽子,抖空竹,打陀螺,滚铁环,跳房子,跳皮筋,拔河
+文化与学习|哲学玄学类|中国哲学,西方哲学,印度哲学,马克思主义哲学,逻辑学,伦理学,美学,易经研究,风水研究,占星术,塔罗占卜,紫微斗数,奇门遁甲,面相学,手相学
+文化与学习|考古文献类|历史地理学,考古学,水下考古,航空考古,古籍阅读与注解,学文言文,方志整理,古籍版本学研究,敦煌学入门,甲骨文辨识,金文研究,典籍收藏与鉴赏
+文化与学习|民俗研究类|历史考据,民俗学,民间文学,地方志研究,古建筑欣赏与研究,古村落探访,姓氏研究,家谱编纂,传统节日研究,婚俗研究,丧葬习俗,服饰研究,饮食研究,礼仪研究,民间故事搜集,人类学研究
+社交与表演|表演艺术类|京剧,昆曲,越剧,豫剧,黄梅戏,评剧,川剧,粤剧,秦腔,二人转,相声,评书聆听,快板,皮影戏,小品,鼓曲,歌剧,即兴喜剧,默剧,木偶戏,脱口秀,单口喜剧,配音,模仿秀,魔术,话剧欣赏
+社交与表演|音乐演奏类|古筝,古琴,二胡,琵琶,笛子,唢呐,钢琴,小提琴,大提琴,吉他,萨克斯,长号,尤克里里,声乐演唱,合唱,作曲,编曲,音乐鉴赏,乐器收藏,乐谱收藏,音乐剧演唱,街头表演,DJ打碟,电子音乐制作,K歌,打击乐演奏
+社交与表演|舞蹈社交类|芭蕾,现代舞,街舞,拉丁舞,恰恰,探戈,爵士舞,肚皮舞,民族舞,古典舞,踢踏舞,广场舞,国标舞,社交舞会
+社交与表演|文化交流类|英语角,读书会,主题沙龙,文化讲座,演讲俱乐部,故事会,学方言,学外语小组,国际文化交流,粉丝见面会
+社交与表演|主持演讲类|节目主持,公众演讲,辩论,朗诵,婚礼主持,会议主持
+社交与表演|角色扮演类|COSPLAY,影视化妆,舞台化妆,服装道具制作
+社交与表演|公益志愿类|动物救助,社区服务,环保活动,支教,图书馆义工,博物馆讲解员,活动志愿者,公益义演
+生活与娱乐|美食饮品类|中餐烹饪,西式烹饪,甜点烘焙,裱花装饰,甜品制作,寿司制作,披萨烤制,果酱熬制,果干制作,腌菜腌制,酱肉卤制,翻糖蛋糕,巧克力制作,咖啡制作,咖啡拉花,调酒,品酒,酿酒,茶艺,奶酪制作
+生活与娱乐|装饰布置类|家居插花,软装搭配,花卉种植,盆景造型,香薰蜡烛,手工皂,手工花艺,手工发夹制作,串珠饰品制作,耳饰设计,家居摆件DIY,墙面装饰设计,窗帘搭配,收纳整理,旧物改造
+生活与娱乐|游戏智力类|电子竞技,桌游,棋牌游戏,密室逃脱,真人CS,剧本杀,狼人杀,模型游戏,战棋游戏,角色扮演游戏,策略游戏,模拟经营游戏
+生活与娱乐|服饰造型类|服装设计,打版,立体裁剪,时装定制,戏服制作,制帽,配饰设计,鞋履制作,箱包制作,纹身,人体彩绘,发型设计,化妆艺术,假发制作
+生活与娱乐|宠物动物类|养猫,养狗,水族造景,养爬宠,观鸟,昆虫饲养,鸽子饲养,动物救助,驯马,宠物美容,宠物训练
+科技与数码|编程开发类|PYTHON编程,JAVA编程,C++编程,前端开发,后端开发,移动应用开发,机器学习,AI,区块链开发,游戏开发
+科技与数码|音频视觉类|耳机,音箱,黑胶唱机,玩投影仪,玩相机,镜头,望远镜,显微镜,天文望远镜
+科技与数码|数码技术类|系统安装,路由器设置,数据备份,手机摄影,修图,剪辑,录屏,外设折腾,家庭影院,旧机改造
+科技与数码|设计创意类|平面设计,UI/UX设计,动画设计,游戏设计,3D建模,工业设计,产品原型设计,交互设计,视觉特效制作,数字艺术创作
+科技与数码|硬件电子类|单片机开发,嵌入式系统,电路设计,电子元件焊接,无人机组装与编程,机器人制作,3D打印,激光切割,硬件DIY,电子设备维修
+科技与数码|系统网络类|刷机,挖矿,建网站,建博客,搭服务器,云存储,数据恢复
+健康与养生|疗愈冥想类|正念冥想,日光浴,森林浴,声音疗愈,音乐疗愈,呼吸疗法,正念行走,冥想引导,水晶疗愈,芳香疗法
+健康与养生|传统运动类|瑜伽,普拉提,太极拳,八段锦,五禽戏,太极剑,快走,慢跑,健走
+健康与养生|营养食疗类|食疗养生,健康烹饪,轻断食,素食料理,养生茶调配,果蔬汁鲜榨,营养搭配研究,节气饮食调理
+健康与养生|健康管理类|核心训练,盆底肌修复,肩颈放松训练,腰背锻炼,体态矫正训练,拉伸塑形,筋膜放松,学习营养学
+健康与养生|养生外治类|艾灸,拔罐,刮痧,推拿,穴位按压,耳穴贴敷,泡脚,经络疏通,温泉疗养,沙疗
+`.trim();
+
+/* 子类通用起步法：任何一项都能套用，10~15 分钟封顶 */
+const TEMPLATES = {
+ '绘画书法类':{a:'用家里现成的笔和纸，照着面前一个杯子或一片叶子画 5 分钟，不求像',t:['纸','笔','一个可临摹的小物件'],c:'0 元'},
+ '纤维编织类':{a:'用一根线/绳，照着教程打一个最基础的结，只做 1 个',t:['现成的线或绳','手机看教程'],c:'0 元起'},
+ '纸艺印刷类':{a:'拿一张 A4 纸，按教程折/剪出最小的那个造型，只做 1 件',t:['A4 纸','剪刀','手机看教程'],c:'0 元'},
+ '金属珠宝类':{a:'先只看 5 分钟视频，用纸笔画一个最简单的小样设计图',t:['纸','笔','手机'],c:'0 元'},
+ '模型微缩类':{a:'用家里的纸盒/纸片拼一个 5 厘米见方的小方块，算一次迷你模型',t:['纸盒','剪刀','胶带'],c:'0 元'},
+ '陶瓷陶艺类':{a:'用家里有的面团/橡皮泥捏一个小碗，手掌大小即可，不用烧',t:['面团或橡皮泥','平盘'],c:'0 元'},
+ '雕塑雕刻类':{a:'用一块肥皂或橡皮，刻出一个最简单的形状（圆/方/小凹槽）',t:['肥皂或橡皮','小刀（注意安全）'],c:'0 元'},
+ '自然园艺类':{a:'下楼捡 3 片落叶，夹进厚书压平，10 分钟后就是一份压花材料',t:['落叶','厚书'],c:'0 元'},
+ '户外陆地运动':{a:'下楼走/骑 10 分钟固定路线，回来记下看到的三样东西',t:['舒适的鞋','手机计时'],c:'0 元'},
+ '水上运动类':{a:'先在家看 5 分钟入门视频，到水边只做 10 分钟最基础动作',t:['泳衣/毛巾','手机看教程'],c:'场地费另计'},
+ '空中运动类':{a:'只在视频里看一次完整体验，记下 3 个你想问的问题（先不花钱）',t:['手机'],c:'0 元'},
+ '冰雪运动类':{a:'先在室内看 5 分钟基础姿势视频，原地模仿 10 次',t:['手机','防滑鞋'],c:'0 元'},
+ '球类运动类':{a:'拿一个球，对着墙练 10 分钟最基础的一个动作',t:['球','空地'],c:'0 元起'},
+ '竞技力量类':{a:'徒手做 10 分钟最低强度版本：深蹲/靠墙静蹲/伸展各 1 组',t:['瑜伽垫或毛巾'],c:'0 元'},
+ '旅行探索类':{a:'在住处 1 公里内找一条没走过的路，走 10 分钟拍 3 张照片',t:['舒适的鞋','手机'],c:'0 元'},
+ '自然观察类':{a:'在窗边或楼下观察 10 分钟，写下看到的 3 种颜色/声音',t:['纸笔或备忘录'],c:'0 元'},
+ '文字创作类':{a:'写 3 行：今天看到什么、想到什么、想记住什么。就 3 行',t:['纸笔或备忘录'],c:'0 元'},
+ '文玩收藏类':{a:'翻出家里一样旧物，拍张照，写一句它的来历',t:['旧物','手机'],c:'0 元'},
+ '语言翻译类':{a:'挑一句中文，用翻译软件译成外语，再译回中文，对比差异',t:['手机翻译 App'],c:'0 元'},
+ '茶道香道类':{a:'用现有杯子泡一杯茶，按教程只做"温杯—投茶—注水"三步，慢慢喝完',t:['茶叶','杯子','热水'],c:'0 元起'},
+ '民俗运动类':{a:'下楼跳 5 分钟绳，或踢 5 分钟毽子，最低强度即可',t:['跳绳或毽子','空地'],c:'0 元起'},
+ '哲学玄学类':{a:'挑一个概念，读一篇 5 分钟科普，用一句话写下你的理解',t:['手机'],c:'0 元'},
+ '考古文献类':{a:'查一个汉字的甲骨文写法，照着写 3 遍',t:['纸笔','手机'],c:'0 元'},
+ '民俗研究类':{a:'问家里人一个老习俗，记录 3 句话',t:['手机录音或纸笔'],c:'0 元'},
+ '表演艺术类':{a:'对着镜子用 3 种语气说同一句话，各 30 秒',t:['镜子','手机录像'],c:'0 元'},
+ '音乐演奏类':{a:'如果有乐器：只练 1 个音/1 个和弦 10 分钟；没有：手机 K 歌 1 首',t:['乐器或手机'],c:'0 元起'},
+ '舞蹈社交类':{a:'跟一个 5 分钟入门视频，只学第一个八拍',t:['手机','宽松衣服'],c:'0 元'},
+ '文化交流类':{a:'找一段外语播客听 5 分钟，记下 3 个听懂的词',t:['手机'],c:'0 元'},
+ '主持演讲类':{a:'用手机录音，对着镜头讲 1 分钟"今天做了什么"，回放一次',t:['手机'],c:'0 元'},
+ '角色扮演类':{a:'用现有衣物搭一个角色造型，拍一张照片',t:['现有衣物','手机'],c:'0 元'},
+ '公益志愿类':{a:'查一下附近 1 个志愿活动的信息，存进备忘录（先了解不报名）',t:['手机'],c:'0 元'},
+ '美食饮品类':{a:'用家里有的 2 种食材，按教程做一个最小份，只做 1 次',t:['现有食材','锅具'],c:'食材费'},
+ '装饰布置类':{a:'整理一个抽屉或一层书架，前后各拍 1 张照片',t:['垃圾袋'],c:'0 元'},
+ '游戏智力类':{a:'选一个能 10 分钟结束的小游戏/一局，玩一次就停',t:['手机或桌游'],c:'0 元起'},
+ '服饰造型类':{a:'用现有衣服做一种没穿过的搭配，照镜子拍一张',t:['现有衣物','镜子'],c:'0 元'},
+ '宠物动物类':{a:'如果没有宠物：去楼下观察一只动物 10 分钟，记 3 个动作',t:['手机'],c:'0 元'},
+ '编程开发类':{a:'在手机上或电脑里写出第一行代码：打印一句话，运行成功就停',t:['手机或电脑'],c:'0 元'},
+ '音频视觉类':{a:'用手机拍一张照片，只调一个参数（亮度/裁切），对比前后',t:['手机'],c:'0 元'},
+ '数码技术类':{a:'整理一次手机相册：建 1 个相册，归进去 10 张照片',t:['手机'],c:'0 元'},
+ '设计创意类':{a:'用手机里任意工具，把一张照片裁成 1:1 并配一句话',t:['手机'],c:'0 元'},
+ '硬件电子类':{a:'先看 5 分钟入门视频，画一张最简单的连接示意图',t:['纸笔','手机'],c:'0 元'},
+ '系统网络类':{a:'给手机做一次相册或文件备份，确认能恢复',t:['手机','网络'],c:'0 元'},
+ '疗愈冥想类':{a:'坐下闭眼，只数呼吸 5 分钟，走神了就回来继续数',t:['安静角落','计时器'],c:'0 元'},
+ '传统运动类':{a:'跟一个 5 分钟视频，只做第一个动作，做 3 遍',t:['瑜伽垫或毛巾'],c:'0 元'},
+ '营养食疗类':{a:'给自己泡一杯养生茶/榨一杯果蔬汁，按一个配方做一次',t:['现有食材','杯子'],c:'食材费'},
+ '健康管理类':{a:'靠墙站 3 分钟 + 肩颈绕圈 20 次，记录身体感受',t:['一面墙'],c:'0 元'},
+ '养生外治类':{a:'用热水泡脚 10 分钟，泡完记录一句感受（皮肤有破损不要泡）',t:['盆','热水'],c:'0 元'}
+};
+
+/* 手写方案：链接是实际核实过的；没有核实到的只用搜索入口 */
+const CURATED = {
+ '植物压花':{
+   steps:['下楼捡 3–5 片平展的落叶或落花（只捡自然掉落的，公园绿化带的花不能摘）','夹进厚书，上压两本书，等 10–15 分钟定型','卡纸剪 5×15cm，叶子先摆好，四周留边 0.2–0.3cm','白乳胶/双面胶贴牢，胶干后覆冷裱膜或宽透明胶带，剪齐'],
+   tools:['落叶/落花','厚书×2','卡纸或包装纸','白乳胶+牙签','剪刀','透明胶带'],
+   cost:'0 元起（冷裱膜几元，可选）',
+   links:[
+     {t:'上海植物园·押花艺术（图文+视频）',u:'https://www.shbg.org/sites/zhiwuyuan/InfoContent.aspx?ctgId=737e03a1-a4d0-4e86-8f8c-e1fbffb005ae&infoId=9e765328-1297-4982-91b8-6e0fb5784f4a',v:1},
+     {t:'澎湃新闻·桂花书签（附视频）',u:'https://m.thepaper.cn/baijiahao_20623355',v:1},
+     {t:'融懿学堂·六分钟押花书签',u:'https://mp.weixin.qq.com/s?__biz=MzUzMzg2MjU2Mw==&mid=2247485589&idx=1&sn=df92fabe7d3f2a276b87d579570ba3a3',v:1}
+   ],
+   tip:'标准做法要阴干约 3 天；这里用"已落叶+压 10 分钟"是为了周末 15 分钟出成品，属于简化版。'
+ },
+ '干花制作':{
+   steps:['挑 1 支家里现成的花或一片叶子','倒挂或夹书，放阴凉通风处','3 天后看一次，记录颜色变化'],
+   tools:['花/叶','绳子或厚书','阴凉角落'],cost:'0 元',
+   tip:'干花需要等待，本周先做"开始"这一步，成品下周再看。'
+ },
+ '硬笔书法':{
+   steps:['挑一句你喜欢的短句（10 字以内）','用平时写字的笔，慢慢写 3 遍','挑最满意的一张拍下来'],
+   tools:['平时用的笔','纸'],cost:'0 元'
+ },
+ '折纸':{
+   steps:['拿一张 A4 纸裁成正方形','按教程折到第四步就停，不追求完成','拍下折到一半的样子'],
+   tools:['A4 纸','手'],cost:'0 元'
+ },
+ '剪纸':{
+   steps:['红纸或 A4 纸对折一次','画半个简单图案（心形/树叶）','沿画线剪开，展开'],
+   tools:['纸','剪刀','笔'],cost:'0 元'
+ },
+ '速写':{
+   steps:['给自己定 5 分钟计时','照着杯子/手/窗外画，线条不擦不改','时间到就停笔，写一句观察'],
+   tools:['纸','笔','计时器'],cost:'0 元'
+ },
+ '城市漫步':{
+   steps:['选 1 公里内一条没走过的路','走 10 分钟，拍 3 张照片','回来写一句"今天新发现"'],
+   tools:['舒适的鞋','手机'],cost:'0 元'
+ },
+ '观星':{
+   steps:['手机装一个免费星图 App，对准夜空','认出 1 个星座并截图','记下日期和地点'],
+   tools:['手机','星图 App'],cost:'0 元',
+   tip:'受天气和光污染影响，多云就改做"听一段天文播客 5 分钟"。'
+ },
+ '正念冥想':{
+   steps:['设 5 分钟计时，坐舒服','只数呼吸，走神就回来继续','结束后写一句身体感受'],
+   tools:['计时器','安静角落'],cost:'0 元'
+ },
+ '八段锦':{
+   steps:['找一个 5–8 分钟的跟练视频','只学第一式，做 3 遍','记录做完的感觉'],
+   tools:['手机','宽松衣服','瑜伽垫或毛巾'],cost:'0 元'
+ },
+ '泡脚':{
+   steps:['准备一盆 40℃ 左右热水','泡 10 分钟，中途续一次热水','擦干，记录一句感受'],
+   tools:['盆','热水','毛巾'],cost:'0 元',
+   tip:'脚部有伤口、静脉曲张或糖尿病等特殊情况先问医生。'
+ },
+ '日记撰写':{
+   steps:['写 3 行：看到什么、想到什么、想记住什么','不修改，写完合上','连续写 3 天就算试过'],
+   tools:['本子或备忘录'],cost:'0 元'
+ },
+ '茶叶品鉴':{
+   steps:['拿家里现有的茶，泡一小杯','先闻再喝，写 3 个词形容味道','和平时喝法比一比'],
+   tools:['茶叶','杯子','热水'],cost:'0 元起'
+ },
+ '咖啡制作':{
+   steps:['用现有咖啡（速溶也行）做一杯','只改变一个变量：水温或浓淡','记下这次和平时有什么不同'],
+   tools:['咖啡','杯子','热水'],cost:'咖啡费用'
+ },
+ '收纳整理':{
+   steps:['选 1 个抽屉或 1 层书架','全部拿出来，只放回还用的','前后各拍一张照片'],
+   tools:['垃圾袋','手机'],cost:'0 元'
+ },
+ '尤克里里':{
+   steps:['看一个 3 分钟"第一首歌"教程','只按住一个和弦，拨 10 次','录一小段音频'],
+   tools:['尤克里里（没有就先跳过此项）','手机'],cost:'乐器另计'
+ },
+ 'K歌':{
+   steps:['选一首熟歌，用手机 K 歌 App 唱一遍','只听自己的前 30 秒','不评判好坏，存下来'],
+   tools:['手机','K歌 App'],cost:'0 元起'
+ },
+ '朗诵':{
+   steps:['选一段 100 字的文字','用手机录音，读一遍','回放，标出想改的一处'],
+   tools:['手机','一段文字'],cost:'0 元'
+ },
+ '建博客':{
+   steps:['注册一个免费写作平台，发一篇 100 字短文','只排版一次，不加图','把链接存进备忘录'],
+   tools:['手机或电脑','网络'],cost:'0 元'
+ },
+ '玩相机':{
+   steps:['只用手机，拍同一个物体的 3 张不同角度','不修图，直接对比','挑一张最喜欢的'],
+   tools:['手机'],cost:'0 元'
+ },
+ '拉伸塑形':{
+   steps:['跟一个 5 分钟拉伸视频','只做肩颈和腰背两段','记下哪里最紧'],
+   tools:['瑜伽垫或毛巾'],cost:'0 元'
+ },
+ '徒步':{
+   steps:['选一条 30 分钟以内的平缓路线','带一瓶水，按自己速度走','回来记三样看到的东西'],
+   tools:['舒适的鞋','水','手机'],cost:'0 元'
+ },
+ '羽毛球':{
+   steps:['找一面墙或球友，颠球 50 个','只练一个动作','记录最多次连续颠球'],
+   tools:['球拍和球','空地'],cost:'器材另计'
+ },
+ '桌游':{
+   steps:['挑一个 15 分钟内能结束的小游戏','按说明书玩一局','写下规则里最容易忘的一条'],
+   tools:['桌游或手机游戏'],cost:'0 元起'
+ }
+};
+
+/* ---------- 状态 ---------- */
+const KEY='weekend-hobby-v1';
+let st={current:null,category:'全部',history:[],week:null};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)st=Object.assign(st,s)}catch(e){}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(st));
+
+const all=[], seen={};
+RAW.split('\n').forEach(line=>{
+  const [cat,sub,items]=line.split('|');
+  items.split(',').forEach(n=>{
+    n=n.trim(); if(!n||seen[n])return; seen[n]=1;
+    all.push({n,cat,sub});
+  });
+});
+const cats=['全部',...new Set(all.map(x=>x.cat))];
+
+function pool(){
+  return all.filter(x=>(st.category==='全部'||x.cat===st.category));
+}
+function searchLinks(n){
+  return [
+    {t:'B站视频',u:'https://search.bilibili.com/all?keyword='+encodeURIComponent(n+' 入门教程')},
+    {t:'小红书图文',u:'https://www.xiaohongshu.com/search_result?keyword='+encodeURIComponent(n+' 新手')+'&type=54'},
+    {t:'百度',u:'https://www.baidu.com/s?wd='+encodeURIComponent(n+' 怎么入门')}
+  ];
+}
+function planFor(x){
+  const c=CURATED[x.n];
+  if(c)return c;
+  const t=TEMPLATES[x.sub]||{a:'用 10 分钟看一个入门视频，然后只做第一步',t:['手机','家里现有材料'],c:'0 元起'};
+  return {steps:[t.a,'只做 10–15 分钟，拍张照片记录','不想做随时停，试过就算数'],
+          tools:t.t,cost:t.c,links:[],tip:'这是按子类给的通用起步法；具体做法点下面的搜索入口看。'};
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function renderChips(){
+  document.getElementById('chips').innerHTML=cats.map(c=>
+    `<button class="chip ${c===st.category?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    st.category=b.dataset.c;save();renderChips();renderItems();render();
+  });
+}
+function render(){
+  const card=document.getElementById('card');
+  if(!st.current){card.innerHTML='<div class="cat">还没有抽签</div><div class="name">点「换一个」开始</div><p class="sub">从 670 种爱好里随机挑一个，先看能不能做、想不想做。</p>';return}
+  const x=all.find(a=>a.n===st.current);
+  if(!x){st.current=null;save();return render()}
+  const p=planFor(x);
+  const links=[...p.links,...searchLinks(x.n)];
+  card.innerHTML=`
+    <div class="cat">${esc(x.cat)} · ${esc(x.sub)}</div>
+    <div class="name">${esc(x.n)}</div>
+    <div class="meta">最小第一步 · 目标 10–15 分钟</div>
+    <h3>怎么做</h3>
+    <ol>${p.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+    <h3>要用的东西</h3>
+    <div class="tools">${p.tools.map(t=>`<span class="tool">${esc(t)}</span>`).join('')}</div>
+    <div class="cost">花费：${esc(p.cost)}　·　${p.links.length?'含核实过的教程':'含搜索入口'}</div>
+    <h3>教程 / 入口</h3>
+    <div class="links">${links.map(l=>`<a class="lnk ${l.v?'verified':''}" href="${l.u}" target="_blank" rel="noopener">${esc(l.t)}${l.v?' ✓':''}</a>`).join('')}</div>
+    ${p.tip?`<div class="tip">${esc(p.tip)}</div>`:''}
+  `;
+  document.getElementById('stat').textContent=
+    `清单 ${all.length} 项 · 已试过 ${st.history.length} 个${st.week?' · 本周：'+st.week:''}`;
+  renderTried();
+}
+function renderTried(){
+  const box=document.getElementById('triedbox');
+  if(!st.history.length){box.innerHTML='<h4>已试过</h4><div class="empty">还没有 · 做完点「标记已试过」就会出现在这里</div>';return}
+  box.innerHTML='<h4>已试过 · '+st.history.length+' 个</h4><div class="triedlist">'+
+    st.history.map(n=>`<button data-n="${esc(n)}">${esc(n)}</button>`).join('')+
+    '</div><button class="clear" id="clearTried">清空记录</button>';
+  box.querySelectorAll('.triedlist button').forEach(b=>b.onclick=()=>{
+    st.current=b.dataset.n;save();render();renderItems();
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+  document.getElementById('clearTried').onclick=()=>{
+    if(confirm('清空全部"已试过"记录？本周选择会保留。')){st.history=[];save();render()}
+  };
+}
+function renderItems(){
+  const q=document.getElementById('pq').value.trim();
+  const list=pool().filter(x=>!q||x.n.includes(q));
+  document.getElementById('items').innerHTML=list.slice(0,80).map(x=>
+    `<button data-n="${esc(x.n)}" class="${x.n===st.current?'picked':''}">${esc(x.n)}</button>`).join('')
+    +(list.length>80?`<span class="sub">…还有 ${list.length-80} 项，继续输入关键词缩小范围</span>`:'');
+  document.querySelectorAll('#items button').forEach(b=>b.onclick=()=>{
+    st.current=b.dataset.n;save();render();renderItems();
+  });
+}
+function shuffle(){
+  const p=pool(); if(!p.length)return;
+  let n;
+  do{n=p[Math.floor(Math.random()*p.length)].n}while(p.length>1&&n===st.current);
+  st.current=n;save();render();renderItems();
+}
+
+document.getElementById('shuffle').onclick=shuffle;
+document.getElementById('togglePick').onclick=()=>{
+  document.getElementById('picker').classList.toggle('show');renderItems();
+};
+// 顶部搜索框：输入即展开清单并按关键词筛选，与展开区里的框双向同步
+const qTop=document.getElementById('q'), qIn=document.getElementById('pq');
+qTop.oninput=()=>{qIn.value=qTop.value;
+  document.getElementById('picker').classList.add('show');renderItems();};
+qIn.oninput=()=>{qTop.value=qIn.value;renderItems();};
+document.getElementById('save').onclick=()=>{
+  if(!st.current)return shuffle();
+  st.week=st.current+'（'+new Date().toLocaleDateString('zh-CN')+'）';save();render();
+};
+document.getElementById('tried').onclick=()=>{
+  if(!st.current)return;
+  if(!st.history.includes(st.current))st.history.push(st.current);
+  save();render();shuffle();
+};
+document.getElementById('foot').innerHTML=
+  '清单来源：小红书《超全❗670种兴趣爱好分类清单》的公开同源文字转录；7 类条目数相加为 670。'+
+  '转录有 OCR 错字，"游戏智力类""数码技术类"两处原清单疑似粘贴错误，已用同类常见项替换，可能与原图有出入。<br>'+
+  '带 ✓ 的教程是实际打开核实过的；其余按钮是按爱好名生成的搜索入口，不是我逐个验证过的视频。'+
+  '数据只存在这台设备的浏览器里。';
+
+// 初次载入时把"我选一个"里的框和顶部框对齐，并预填上次搜索
+qIn.value=qTop.value;
+renderChips();render();renderItems();
+
+// 离线缓存（仅部署版）
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
