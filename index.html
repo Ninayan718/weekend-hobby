@@ -72,6 +72,31 @@
   .empty{font-size:12px;color:var(--muted)}
   .clear{font-size:12px;color:var(--muted);border:none;background:none;
     padding:4px 0;text-decoration:underline;cursor:pointer}
+  /* 页签 */
+  .tabs{display:flex;gap:6px;background:#efe9e0;border-radius:12px;padding:4px;margin-bottom:16px}
+  .tabs button{flex:1;border:none;background:transparent;color:var(--muted);
+    border-radius:9px;padding:9px 0;font-size:14px}
+  .tabs button.on{background:var(--paper);color:var(--ink);box-shadow:0 2px 8px rgba(80,60,40,.08)}
+  .page{display:none}
+  .page.on{display:block}
+  .entry{border:1px solid var(--line);border-radius:14px;background:var(--paper);
+    padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .entry-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .entry-title{font-size:18px;font-weight:700;margin:0}
+  .entry-date{font-size:12px;color:var(--muted);white-space:nowrap}
+  .entry-cat{font-size:12px;color:var(--accent);margin-top:2px}
+  .fld{margin-top:12px}
+  .fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;letter-spacing:.5px}
+  .fld textarea{width:100%;min-height:64px;resize:vertical;border:1px solid var(--line);
+    border-radius:9px;padding:9px 11px;font:14px/1.6 inherit;color:var(--ink);background:#fff}
+  .saved{font-size:11px;color:var(--green);opacity:0;transition:opacity .2s}
+  .saved.show{opacity:1}
+  .del{font-size:12px;color:#b4614e;border:none;background:none;cursor:pointer;
+    padding:2px 0;text-decoration:underline}
+  .mood{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+  .mood button{padding:5px 10px;font-size:12px;border-radius:999px;
+    border:1px solid var(--line);background:#fff;color:var(--muted)}
+  .mood button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 </style>
 </head>
 <body>
@@ -79,6 +104,12 @@
 <h1>周末小尝试</h1>
 <p class="sub">670 种爱好里抽一个 · 只做最小的一步 · 随时换 —— 数据存在本机，不联网也能用</p>
 
+<div class="tabs">
+  <button id="tab-draw" class="on">抽签</button>
+  <button id="tab-notes">我的记录</button>
+</div>
+
+<div class="page on" id="page-draw">
 <div class="chips" id="chips"></div>
 <div class="row">
   <input class="search" id="q" placeholder="搜爱好名，比如：压花 / 冥想 / 尤克里里" style="flex:1;min-width:180px">
@@ -98,8 +129,13 @@
   <div class="items" id="items"></div>
 </div>
 
-<div class="triedbox" id="triedbox"></div>
 <div class="stat" id="stat"></div>
+</div><!-- /page-draw -->
+
+<div class="page" id="page-notes">
+  <div id="notesList"></div>
+</div>
+
 <div class="foot" id="foot"></div>
 
 <script>
@@ -319,6 +355,9 @@ const CURATED = {
 const KEY='weekend-hobby-v1';
 let st={current:null,category:'全部',history:[],week:null};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)st=Object.assign(st,s)}catch(e){}
+// 兼容老数据：history 曾是字符串数组，现升级为 {n,date,how,feel,mood} 对象
+st.history=(st.history||[]).map(h=>typeof h==='string'
+  ? {n:h,date:'',how:'',feel:'',mood:''} : Object.assign({n:'',date:'',how:'',feel:'',mood:''},h));
 const save=()=>localStorage.setItem(KEY,JSON.stringify(st));
 
 const all=[], seen={};
@@ -379,21 +418,67 @@ function render(){
   `;
   document.getElementById('stat').textContent=
     `清单 ${all.length} 项 · 已试过 ${st.history.length} 个${st.week?' · 本周：'+st.week:''}`;
-  renderTried();
 }
-function renderTried(){
-  const box=document.getElementById('triedbox');
-  if(!st.history.length){box.innerHTML='<h4>已试过</h4><div class="empty">还没有 · 做完点「标记已试过」就会出现在这里</div>';return}
-  box.innerHTML='<h4>已试过 · '+st.history.length+' 个</h4><div class="triedlist">'+
-    st.history.map(n=>`<button data-n="${esc(n)}">${esc(n)}</button>`).join('')+
-    '</div><button class="clear" id="clearTried">清空记录</button>';
-  box.querySelectorAll('.triedlist button').forEach(b=>b.onclick=()=>{
-    st.current=b.dataset.n;save();render();renderItems();
-    window.scrollTo({top:0,behavior:'smooth'});
+/* ---------- 我的记录页 ---------- */
+const MOODS=['好玩','一般','不想再来','意外惊喜'];
+function renderNotes(){
+  const box=document.getElementById('notesList');
+  if(!st.history.length){
+    box.innerHTML='<div class="card"><div class="name">还没有记录</div>'+
+      '<p class="sub">抽签后做完，点「标记已试过」，这里就会出现一条，可以写你怎么做的、感受如何。</p>'+
+      '<button id="goDraw">去抽一个</button></div>';
+    document.getElementById('goDraw').onclick=()=>switchTab('draw');
+    return;
+  }
+  box.innerHTML='<div class="stat" style="margin:0 0 12px">共 '+st.history.length+' 条记录 · 输入即自动保存</div>'+
+    st.history.map((h,i)=>{
+      const x=all.find(a=>a.n===h.n);
+      return `<div class="entry" data-i="${i}">
+        <div class="entry-h">
+          <div><div class="entry-title">${esc(h.n)}</div>
+            <div class="entry-cat">${x?esc(x.cat+' · '+x.sub):''}</div></div>
+          <div><div class="entry-date">${esc(h.date||'未写日期')}</div></div>
+        </div>
+        <div class="mood">${MOODS.map(m=>`<button data-m="${m}" class="${h.mood===m?'on':''}">${m}</button>`).join('')}</div>
+        <div class="fld"><label>怎么做的</label><textarea data-f="how" placeholder="用了什么材料、做了哪些步骤、花了多久…">${esc(h.how||'')}</textarea></div>
+        <div class="fld"><label>做完的感受</label><textarea data-f="feel" placeholder="好玩吗？想不想再来一次？下次会怎么改…">${esc(h.feel||'')}</textarea></div>
+        <div class="row" style="justify-content:space-between;margin-top:8px">
+          <span class="saved">已保存</span>
+          <button class="del" data-del="${i}">删除这条</button>
+        </div>
+      </div>`;
+    }).join('')+
+    '<button class="clear" id="clearNotes" style="margin-top:8px">清空全部记录</button>';
+  box.querySelectorAll('.entry').forEach(e=>{
+    const i=+e.dataset.i;
+    e.querySelectorAll('textarea').forEach(t=>t.oninput=()=>{
+      st.history[i][t.dataset.f]=t.value;
+      if(!st.history[i].date)st.history[i].date=new Date().toLocaleDateString('zh-CN');
+      save();
+      const s=e.querySelector('.saved');s.classList.add('show');
+      clearTimeout(e._t);e._t=setTimeout(()=>s.classList.remove('show'),1200);
+    });
+    e.querySelectorAll('.mood button').forEach(b=>b.onclick=()=>{
+      st.history[i].mood=b.dataset.m;
+      if(!st.history[i].date)st.history[i].date=new Date().toLocaleDateString('zh-CN');
+      save();renderNotes();
+    });
+    e.querySelector('.del').onclick=()=>{
+      if(confirm('删除「'+st.history[i].n+'」这条记录？')){st.history.splice(i,1);save();renderNotes()}
+    };
   });
-  document.getElementById('clearTried').onclick=()=>{
-    if(confirm('清空全部"已试过"记录？本周选择会保留。')){st.history=[];save();render()}
+  document.getElementById('clearNotes').onclick=()=>{
+    if(confirm('清空全部记录？本周选择会保留。')){st.history=[];save();renderNotes()}
   };
+}
+function switchTab(which){
+  const notes=which==='notes';
+  document.getElementById('page-draw').classList.toggle('on',!notes);
+  document.getElementById('page-notes').classList.toggle('on',notes);
+  document.getElementById('tab-draw').classList.toggle('on',!notes);
+  document.getElementById('tab-notes').classList.toggle('on',notes);
+  if(notes)renderNotes();else render();
+  window.scrollTo({top:0,behavior:'smooth'});
 }
 function renderItems(){
   const q=document.getElementById('pq').value.trim();
@@ -427,9 +512,13 @@ document.getElementById('save').onclick=()=>{
 };
 document.getElementById('tried').onclick=()=>{
   if(!st.current)return;
-  if(!st.history.includes(st.current))st.history.push(st.current);
-  save();render();shuffle();
+  const hit=st.history.find(h=>h.n===st.current);
+  if(!hit)st.history.push({n:st.current,date:new Date().toLocaleDateString('zh-CN'),how:'',feel:'',mood:''});
+  else if(!hit.date)hit.date=new Date().toLocaleDateString('zh-CN');
+  save();render();switchTab('notes');
 };
+document.getElementById('tab-draw').onclick=()=>switchTab('draw');
+document.getElementById('tab-notes').onclick=()=>switchTab('notes');
 document.getElementById('foot').innerHTML=
   '清单来源：小红书《超全❗670种兴趣爱好分类清单》的公开同源文字转录；7 类条目数相加为 670。'+
   '转录有 OCR 错字，"游戏智力类""数码技术类"两处原清单疑似粘贴错误，已用同类常见项替换，可能与原图有出入。<br>'+
